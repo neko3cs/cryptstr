@@ -1,82 +1,82 @@
-# Specification
+# 仕様
 
-## Feature list
+## 機能一覧
 
-| Requirement | Command | Detailed behavior |
+| 要件 | コマンド | 動作の詳細 |
 | --- | --- | --- |
-| [FR-01](requirements.md#functional-requirements-and-acceptance-criteria) | `gen` | [Generation rules](#generate-key-material), [key file format](#key-file). |
-| [FR-02](requirements.md#functional-requirements-and-acceptance-criteria) | `enc` | [Transformation rules](#encrypt-and-decrypt), [data definitions](#data-definitions). |
-| [FR-03](requirements.md#functional-requirements-and-acceptance-criteria) | `dec` | [Transformation rules](#encrypt-and-decrypt), [compatibility](#compatibility). |
-| [FR-04](requirements.md#functional-requirements-and-acceptance-criteria) | All commands | [Algorithm selection](#select-an-algorithm), [error reporting](#errors-and-notifications). |
+| [FR-01](requirements.md#機能要件と受け入れ基準) | `gen` | [鍵と IV の生成](#鍵と-iv-の生成)、[鍵ファイル](#鍵ファイル) |
+| [FR-02](requirements.md#機能要件と受け入れ基準) | `enc` | [暗号化と復号](#暗号化と復号)、[データ定義](#データ定義) |
+| [FR-03](requirements.md#機能要件と受け入れ基準) | `dec` | [暗号化と復号](#暗号化と復号)、[互換性](#互換性) |
+| [FR-04](requirements.md#機能要件と受け入れ基準) | 全コマンド | [アルゴリズムの選択](#アルゴリズムの選択)、[エラー・通知仕様](#エラー通知仕様) |
 
-## Business rules
+## 業務ルール
 
-### Select an algorithm
+### アルゴリズムの選択
 
-| Input | Expected result |
+| 入力 | 期待結果 |
 | --- | --- |
-| Algorithm option omitted | Use `AES256`. |
-| `AES256`, `TripleDES`, or `DES` | Use the named algorithm for this invocation. |
-| Empty or any other name, including a case variant such as `aes256` | Reject the command with a diagnostic that lists the supported names. |
+| アルゴリズムの指定を省略 | `AES256` を使用する。 |
+| `AES256`、`TripleDES`、`DES` のいずれかを指定 | その呼び出しに指定のアルゴリズムを使用する。 |
+| 空の値、または `aes256` のように大文字・小文字が異なる名前を含む未対応の名前を指定 | コマンドを拒否し、対応する名前の一覧を診断として出力する。 |
 
-### Generate key material
+### 鍵と IV の生成
 
-| Condition | Expected result |
+| 条件 | 期待結果 |
 | --- | --- |
-| Valid algorithm and writable destination | Generate a key and IV for that algorithm and write them to `cryptstr.json` in the working directory. |
-| `cryptstr.json` already exists and can be written | Overwrite its contents with the newly generated pair without prompting. A user who needs the old pair must keep a copy before generating a replacement. |
-| Invalid algorithm | Reject the command before writing the file. |
-| File write fails | Report a failure. A failure during the write can leave the destination incomplete. |
+| 有効なアルゴリズムで出力先に書き込み可能 | 指定のアルゴリズム用の鍵と IV を生成し、作業ディレクトリ内の `cryptstr.json` に書き込む。 |
+| `cryptstr.json` が存在し、書き込み可能 | 確認なしで新しい鍵と IV に上書きする。既存の鍵と IV が必要な利用者は、再生成の前にコピーを保管する。 |
+| 無効なアルゴリズム | コマンドを拒否し、ファイルへの書き込みは行わない。 |
+| ファイルの書き込みに失敗 | 失敗を報告する。書き込みの途中で失敗した場合、出力先に不完全なファイルが残ることがある。 |
 
-### Encrypt and decrypt
+### 暗号化と復号
 
-| Input or condition | Expected result |
+| 入力・条件 | 期待結果 |
 | --- | --- |
-| `enc` with a valid key and IV | Convert the entire argument to UTF-8 without adding a byte order mark (BOM), encrypt it, and return Base64 ciphertext. An explicit empty argument produces a padded ciphertext block. |
-| `dec` with valid ciphertext and matching parameters | Return the decoded plaintext. Decoding defaults to UTF-8, consumes a recognized leading BOM and honors its encoding, and uses replacement characters for invalid text sequences. Consequently a leading U+FEFF in an encrypted UTF-8 string is consumed on recovery. |
-| `dec` with an explicit empty ciphertext argument and a valid key and IV | Return an empty result and exit successfully. |
-| Malformed Base64 in the key, IV, or ciphertext, or provider-rejected key, IV, block length, or padding | Report failure without writing a transformation result. |
-| Incorrect key, IV, algorithm, or altered ciphertext that still passes length and padding checks | A value can be returned. The format cannot authenticate that the result is the original plaintext. |
+| 有効な鍵と IV を渡して `enc` を実行 | 引数全体をバイトオーダーマーク（BOM）を付けずに UTF-8 に変換して暗号化し、Base64 の暗号文を返す。空文字列を明示して渡すと、パディングを施した1ブロック分の暗号文を返す。 |
+| 有効な暗号文と暗号化時と同じパラメーターを渡して `dec` を実行 | デコードした平文を返す。デコードには既定で UTF-8 を使う。認識できる BOM が先頭にある場合は取り除き、BOM が示す文字コードを使う。デコードできないバイト列には置換文字を使用する。このため、暗号化した UTF-8 文字列の先頭の U+FEFF は復号時に取り除かれる。 |
+| 有効な鍵と IV を渡し、`dec` の暗号文引数に空文字列を明示 | 正常終了し、出力は空となる。 |
+| 鍵・IV・暗号文の不正な Base64、または暗号化プロバイダーが受け付けない鍵・IV・ブロック長・パディング | 変換結果を出力せず、失敗を報告する。 |
+| 鍵・IV・アルゴリズムが異なるか暗号文が改変されているが、長さとパディングの検証は通る | 値が返る場合がある。暗号文の形式から、復号結果が元の平文と一致するかを認証できない。 |
 
-## Data definitions
+## データ定義
 
-Base64 uses the standard alphabet with `=` padding where needed. Input decoding accepts spaces, tabs, carriage returns, and line feeds in the Base64 value. Each operation uses CBC mode with PKCS#7 padding. Ciphertext consists of the encrypted blocks alone. The algorithm name, key, IV, and authentication tag are absent from the ciphertext.
+Base64 は標準の文字集合を使用し、必要な場合は `=` でパディングする。入力のデコードでは、Base64 値に含まれる半角スペース、タブ、復帰（CR）、改行（LF）を受け付ける。暗号化・復号には CBC モードと PKCS#7 パディングを使う。暗号文は暗号化されたブロックだけで構成し、アルゴリズム名、鍵、IV、認証タグは含まない。
 
-| Algorithm | Generated key (bytes) | Accepted key lengths (bytes) | IV and block size (bytes) |
+| アルゴリズム | 生成する鍵の長さ（バイト） | 受け付ける鍵の長さ（バイト） | IV とブロックの長さ（バイト） |
 | --- | ---: | --- | ---: |
-| `AES256` | 32 | 16, 24, 32 | 16 |
-| `TripleDES` | 24 | 16, 24, subject to provider key validation | 8 |
-| `DES` | 8 | 8, subject to provider key validation | 8 |
+| `AES256` | 32 | 16、24、32 | 16 |
+| `TripleDES` | 24 | 16、24。暗号化プロバイダーの鍵検証を通ること。 | 8 |
+| `DES` | 8 | 8。暗号化プロバイダーの鍵検証を通ること。 | 8 |
 
-The `AES256` name identifies the default generation size. Transformation accepts all AES key lengths supported by the provider. The same decoded key, IV, and algorithm must be retained for recovery.
+`AES256` の名前は生成時の鍵の長さを示す。変換時は暗号化プロバイダーが対応する AES の鍵長をすべて受け付ける。復号に備えて、Base64 をデコードした際に暗号化時と同じ鍵・IV になる値と、使用したアルゴリズムを保管する。
 
-## Inputs, outputs, and integrations
+## 入出力・外部連携仕様
 
-### Command-line interface
+### コマンドラインインターフェース
 
-| Command form | Required input | Success result |
+| コマンド形式 | 必須入力 | 成功時の結果 |
 | --- | --- | --- |
-| `cryptstr gen [-a <algorithm>]` | None | Exit code 0, key file written, no standard output. |
-| `cryptstr enc <plaintext> -k <key> -v <iv> [-a <algorithm>]` | One plaintext argument, key, and IV | Exit code 0 and Base64 ciphertext on standard output. |
-| `cryptstr dec <ciphertext> -k <key> -v <iv> [-a <algorithm>]` | One ciphertext argument, key, and IV | Exit code 0 and plaintext on standard output. |
+| `cryptstr gen [-a <algorithm>]` | なし | 終了コード0。鍵ファイルを書き込み、標準出力は空となる。 |
+| `cryptstr enc <plaintext> -k <key> -v <iv> [-a <algorithm>]` | 平文の引数1つ、鍵、IV | 終了コード0。Base64 の暗号文を標準出力に書く。 |
+| `cryptstr dec <ciphertext> -k <key> -v <iv> [-a <algorithm>]` | 暗号文の引数1つ、鍵、IV | 終了コード0。平文を標準出力に書く。 |
 
-The long option names are `--key`, `--iv`, and `--algorithms`. The caller uses shell quoting to pass a value containing spaces or shell metacharacters as one argument. The tool adds no line break to transformation output. A newline that belongs to the recovered plaintext remains part of the result. The console and caller control the encoding used to capture standard output.
+長い形式のオプション名は `--key`、`--iv`、`--algorithms`。空白やシェルで特別な意味を持つ文字を含む値は、呼び出し元がシェルの引用規則に従って1つの引数として渡す。ツールは変換結果の末尾に改行を追加しない。復号した平文に含まれる改行はそのまま出力する。標準出力を取得する際の文字コードはコンソールと呼び出し元が決める。
 
-### Key file
+### 鍵ファイル
 
-`gen` writes a UTF-8 JSON object without a BOM. The object has two case-sensitive string fields, `Key` and `IV`. Each field contains the standard Base64 encoding of the corresponding bytes. The file contains no algorithm or format version. `enc` and `dec` take the individual field values as arguments. The caller reads and extracts them from the JSON when using a generated file.
+`gen` は BOM なしの UTF-8 で JSON オブジェクトを書き込む。フィールドは、大文字・小文字を区別する文字列型の `Key` と `IV` の2つ。各フィールドには、対応するバイト列を標準 Base64 でエンコードした値を格納する。ファイルにはアルゴリズムや形式の版を格納しない。`enc` と `dec` は個々のフィールド値を引数で受け付ける。生成したファイルを使う場合は、呼び出し元が JSON から値を取り出す。
 
-### Compatibility
+### 互換性
 
-For existing ciphertext, use its original algorithm, key, and IV. For example, recover a legacy TripleDES value with `-a TripleDES` and its original key and IV. The AES256 default applies to each command independently. Ciphertext and key files carry no information that can switch the command to the original algorithm.
+既存の暗号文には、暗号化時のアルゴリズム・鍵・IV を使う。例えば、過去に TripleDES で暗号化した値を復号するには、`-a TripleDES` と元の鍵・IV を指定する。既定値の AES256 はコマンドごとに適用される。暗号文と鍵ファイルから元のアルゴリズムを自動で選択することはできない。
 
-## Errors and notifications
+## エラー・通知仕様
 
-| Failure | CLI result and recovery |
+| 失敗条件 | CLI の結果と対処 |
 | --- | --- |
-| Missing required argument or invalid command syntax | The command framework diagnoses the input and returns a nonzero exit code. Correct the command arguments and retry. |
-| Unsupported algorithm | The command framework reports the supported names and returns a nonzero exit code. Retry with a listed name and the corresponding parameters. |
-| Invalid Base64 or cryptographic failure | The command returns a nonzero exit code and reports the failure. Check the input encoding and the original algorithm, key, and IV. |
-| File or working-directory failure | Generation returns a nonzero exit code and reports the failure. Check the working directory and its write permissions before retrying. |
+| 必須引数の不足、またはコマンド構文の誤り | コマンドフレームワークが診断を出力し、0以外の終了コードを返す。引数を修正して再実行する。 |
+| 未対応のアルゴリズム | コマンドフレームワークが対応する名前を出力し、0以外の終了コードを返す。一覧にある名前と対応するパラメーターを指定して再実行する。 |
+| 不正な Base64、または暗号処理の失敗 | 診断を出力し、0以外の終了コードを返す。入力のエンコードと暗号化時のアルゴリズム・鍵・IV を確認する。 |
+| ファイル操作、または作業ディレクトリに関する失敗 | 生成コマンドが診断を出力し、0以外の終了コードを返す。作業ディレクトリと書き込み権限を確認して再実行する。 |
 
-The command framework writes diagnostics to standard output. Callers check the exit code before treating standard output as a transformation result. Diagnostic wording can vary with the command framework and runtime.
+コマンドフレームワークは診断を標準出力に書く。呼び出し元は、標準出力を変換結果として扱う前に終了コードを確認する。診断の文言はコマンドフレームワークやランタイムによって変わることがある。

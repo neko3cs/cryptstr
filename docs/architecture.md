@@ -1,42 +1,42 @@
-# Architecture
+# アーキテクチャ
 
-## System structure and boundaries
+## 全体構成と境界
 
-CryptStr runs as a single local .NET 10 tool process. Data enters through command arguments. The terminal or calling process receives the transformation result. Generation writes to the working directory. Runtime commands have no network or database dependency.
+CryptStr は .NET 10 の単一プロセスとしてローカルで動作する。入力はコマンドライン引数で受け取り、変換結果を端末または呼び出し元のプロセスに返す。鍵生成時は作業ディレクトリに書き込む。コマンドの実行時にネットワークやデータベースへの接続は不要。
 
 ```mermaid
 flowchart LR
-    User[User or calling script] -->|Command arguments| CLI[CryptStr CLI]
-    CLI -->|Algorithm selection| Crypto[Cryptographic transformations]
-    Crypto -->|Provider operations| Runtime[.NET cryptography]
-    CLI -->|Encryption or decryption result| Output[Standard output]
-    CLI -->|Generation only| File[Local cryptstr.json]
+    User[利用者または呼び出し元のスクリプト] -->|コマンドライン引数| CLI[CryptStr CLI]
+    CLI -->|アルゴリズムの選択| Crypto[暗号化・復号]
+    Crypto -->|暗号化プロバイダーの操作| Runtime[.NET の暗号化機能]
+    CLI -->|暗号化・復号の結果| Output[標準出力]
+    CLI -->|生成時のみ| File[ローカルの cryptstr.json]
 ```
 
-## Responsibilities and dependency direction
+## 責務と依存方向
 
-| Boundary | Responsibility and dependency |
+| 境界 | 責務と依存 |
 | --- | --- |
-| Command interface | ConsoleAppFramework binds arguments and reports command errors. The command boundary owns standard output and key-file writes. |
-| Algorithm selection | One registry defines the supported names and pairs each name with key generation and transformation. Validation and dispatch both depend on that registry so they agree on which names are accepted. |
-| Cryptographic transformations | The shared transformation logic handles Base64 and text conversion. Algorithm providers supply symmetric primitives and generate key material through `System.Security.Cryptography`. This layer is independent of command parsing, the working directory, and the console. |
+| コマンドインターフェース | ConsoleAppFramework が引数の割り当てとコマンドエラーの通知を担う。標準出力と鍵ファイルへの書き込みはコマンド側の責務とする。 |
+| アルゴリズム選択 | 単一のレジストリで対応名を定め、各名前に鍵生成と変換を対応付ける。入力検証と処理の振り分けは、このレジストリを参照して受け付ける名前を一致させる。 |
+| 暗号化・復号 | 共通の変換処理が Base64 とテキストの変換を担う。各暗号化プロバイダーは `System.Security.Cryptography` を通じて共通鍵暗号の処理と鍵・IV の生成を提供する。この層はコマンドの解析、作業ディレクトリ、コンソールから独立させる。 |
 
-The build checks the package target and compiled dependencies. Review changes to ensure the command boundary owns input and output, the registry remains the single source of supported names, and cryptographic providers remain independent of the CLI and filesystem.
+ビルドでパッケージのターゲットとコンパイル時の依存関係を検証する。レビューでは、入出力がコマンド側に集約されていること、レジストリが対応名の定義元であること、暗号化プロバイダーが CLI とファイルシステムから独立していることを確認する。
 
-## Persistence, consistency, and migration
+## 永続化・整合性・移行
 
-The only tool-managed file is `cryptstr.json`. Generation writes the complete JSON document to a fixed path with a direct overwrite. The write uses no temporary replacement file, backup, file lock protocol, or recovery journal. After an interrupted write, the user must inspect the file or regenerate it and use the retained original parameters to recover old ciphertext.
+ツールが管理するファイルは `cryptstr.json` のみ。生成時は固定パスに JSON 全体を直接上書きする。一時ファイルを使った置き換え、バックアップ、専用の排他制御、復旧用ジャーナルは設けない。書き込みが中断された場合、利用者はファイルを点検するか再生成する。既存の暗号文を復号する際は、保管していた元のパラメーターを使う。
 
-The artifact has no schema version or algorithm metadata. Keeping its two fields stable preserves compatibility with scripts that extract them. Existing ciphertext stays in its original format. The caller selects the original algorithm during recovery, including when restoring data produced under a different default.
+鍵ファイルにスキーマの版やアルゴリズムの情報は持たせない。2つのフィールドを維持して、それらを取り出す既存スクリプトとの互換性を保つ。既存の暗号文は元の形式のまま扱う。異なる既定アルゴリズムで作成したデータを復号する場合も、呼び出し元が当時のアルゴリズムを指定する。
 
-## Shared implementation conventions
+## 共通実装規約
 
-- Keep algorithm names case-sensitive and use the registry for both generation and transformations.
-- Use the platform cryptographic providers for generating key material and performing transformations. Preserve the byte representation, mode, padding, and decoding rules in the [specification](specification.md#data-definitions) when changing providers or dependencies.
-- Emit the successful transformation value only after the operation completes. Let argument, cryptographic, and file errors propagate to the command framework for reporting.
+- アルゴリズム名は大文字・小文字を区別し、生成と変換の両方でレジストリを利用する。
+- 鍵と IV の生成、暗号化・復号にはプラットフォームの暗号化プロバイダーを使用する。プロバイダーや依存ライブラリを変更する際は、[仕様のデータ定義](specification.md#データ定義)に定めたバイト表現、暗号化モード、パディング、デコード規則を維持する。
+- 変換結果は処理が正常に完了してから出力する。引数、暗号処理、ファイル操作のエラーはコマンドフレームワークに伝えて報告する。
 
-## How non-functional requirements are met
+## 非機能の実現方式
 
-- **NFR-01** is met by the local process boundary, the runtime cryptography providers, and local file access. Initial tool installation and package restore can require access to a package source.
-- **NFR-02** is met by packaging the executable as the `CryptStr` .NET tool with the `cryptstr` command, and by using standard output for the result without a terminator.
-- **NFR-03** is met by memory-backed transformations and a dedicated generation command that writes the key file. The file contains readable key material and inherits the applicable filesystem permissions. Command arguments can be visible in process inspection and shell history. CBC ciphertext has no authentication tag, so decryption success alone does not establish integrity or origin.
+- **NFR-01** は、処理をローカルプロセス内に収め、ランタイムの暗号化プロバイダーとローカルファイルを使用することで満たす。初回インストールやパッケージ復元では、パッケージソースへの接続が必要な場合がある。
+- **NFR-02** は、実行ファイルを `cryptstr` コマンドで呼び出せる .NET ツール `CryptStr` としてパッケージ化し、変換結果を末尾の改行なしで標準出力に書くことで満たす。
+- **NFR-03** は、変換をメモリ上で行い、生成コマンドでのみ鍵ファイルを書き込むことで満たす。鍵ファイルは鍵と IV を読み取れる形式で保存し、適用されるファイルシステムのアクセス権に従う。コマンド引数はプロセスの参照やシェル履歴で見える場合がある。CBC の暗号文には認証タグがなく、復号の成功だけでは完全性や送信元を確認できない。
