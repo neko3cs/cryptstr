@@ -5,6 +5,7 @@
 
 # Additional files of neko3cs
 *.json
+!/global.json
 
 # User-specific files
 *.rsuser
