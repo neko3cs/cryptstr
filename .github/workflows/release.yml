@@ -1,0 +1,58 @@
+name: Publish NuGet Package
+
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  publish:
+    name: Build, Test, and Publish to NuGet.org
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Verify release tag matches project version
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          tag_version="${RELEASE_TAG#release-}"
+          tag_version="${tag_version#v}"
+          csproj_version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/CryptStr/CryptStr.csproj | head -n 1)"
+          if [ -z "$csproj_version" ]; then
+            echo "::error::Could not extract <Version> from src/CryptStr/CryptStr.csproj"
+            exit 1
+          fi
+          if [ "$tag_version" != "$csproj_version" ]; then
+            echo "::error::Release tag '$RELEASE_TAG' (version '$tag_version') does not match CryptStr.csproj version '$csproj_version'."
+            exit 1
+          fi
+          echo "Verified release version: $csproj_version"
+
+      - name: Format check, build, test, and pack
+        run: make check
+
+      - name: NuGet Login
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: Publish to NuGet.org
+        run: |
+          dotnet nuget push artifacts/packages/*.nupkg \
+            --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" \
+            --source https://api.nuget.org/v3/index.json \
+            --skip-duplicate
