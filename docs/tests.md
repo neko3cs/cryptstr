@@ -1,46 +1,46 @@
-# Test plan
+# テスト計画
 
-## Test scope
+## テストスコープ
 
-Verify local key-file generation, command input handling, encryption and recovery, compatibility with original algorithm selections, and command failure reporting. Verify packaging and the ability to run the installed tool without network access. Use the [requirements](requirements.md) and [specification](specification.md) as the acceptance criteria and expected behavior.
+ローカルでの鍵ファイル生成、コマンド入力の処理、暗号化と復号、暗号化時に使ったアルゴリズムとの互換性、コマンド失敗時の通知を検証する。パッケージ化と、インストール済みのツールをネットワーク接続なしで実行できることも確かめる。判定には[要件](requirements.md)の受け入れ基準と[仕様](specification.md)の期待結果を使う。
 
-## Test levels and tools
+## テストレベルと使用ツール
 
-| Design under verification | Verification and tools |
+| 検証する設計 | 検証方法とツール |
 | --- | --- |
-| [Business requirements](requirements.md#business-requirements) | Run the installed CLI as separate processes from PowerShell to exercise the key-generation, encryption, and recovery workflow. For acceptance, a reviewer also verifies that a user can identify and retain the parameters required to recover an existing value. The reviewer makes the release decision. |
-| [Non-functional requirements](requirements.md#non-functional-requirements) | Verify local execution by running the installed tool with networking disabled. Verify distribution by packing and installing from a local NuGet source. Observe process exit codes, output boundaries, and filesystem effects in an isolated working directory. |
-| [Specification](specification.md) | Use xUnit and Shouldly for single-feature integration checks with real cryptographic providers, JSON, and temporary files. Process-level checks cover argument binding, exit codes, and output streams wherever calling a handler directly cannot verify the CLI contract. |
-| [Architecture](architecture.md) | Use the build to verify the runtime target and declared dependencies, and review filesystem and stdout ownership, algorithm registration, and provider independence against the architecture. |
-| Detailed design | Use xUnit and Shouldly for focused checks of provider selection, validation, and transformation behavior. Review assertions against the documented outcomes and the failure modes they are intended to detect. |
+| [業務要件](requirements.md#業務要件) | インストール済み CLI を PowerShell から個別のプロセスとして実行し、鍵生成、暗号化、復号の流れを確認する。受け入れでは、利用者が既存の値の復号に必要なパラメーターを特定し、保管できることをレビュアーが確認する。リリースの可否はレビュアーが判断する。 |
+| [非機能要件](requirements.md#非機能要件) | ネットワークを無効にした環境でインストール済みツールのローカル動作を確認する。パッケージを作成し、ローカルの NuGet ソースからインストールして配布形式を検証する。隔離した作業ディレクトリで、終了コード、出力先と出力内容、ファイルへの影響を確認する。 |
+| [仕様](specification.md) | xUnit と Shouldly を使い、実際の暗号化プロバイダー、JSON、一時ファイルを用いて機能単位で結合テストを行う。ハンドラーの直接呼び出しで CLI の仕様を確認できない箇所は、別プロセスで引数の割り当て、終了コード、出力ストリームを検証する。 |
+| [アーキテクチャ](architecture.md) | ビルドでターゲットランタイムと宣言された依存関係を検証する。ファイルと標準出力を扱う責務、アルゴリズムの登録、暗号化プロバイダーの独立性をアーキテクチャと照合する。 |
+| 詳細設計 | xUnit と Shouldly でプロバイダーの選択、入力検証、変換の動作を個別に確かめる。アサーションが文書に定めた期待結果と検出すべき失敗を捉えているかをレビューする。 |
 
-## Test environment and external boundaries
+## テスト環境と外部境界
 
-- Use the .NET 10 runtime and an SDK that supports building `net10.0`. Run the same Release checks from [the solution](../src/CryptStr.slnx) on a developer workstation and in CI when a runner is configured.
-- Use disposable directories, generated test keys, and synthetic text. Exercise real filesystem writes and runtime cryptography. In-process tests that redirect the console or change the working directory run serially as configured in [the test assembly](../src/CryptStr.Tests/TestAssemblyConfiguration.cs).
-- Package restore and dependency audit use configured NuGet sources. Installation verification uses the locally built package in an isolated tool directory. Runtime verification requires no service credentials, database, or network test double.
+- .NET 10 ランタイムと、`net10.0` のビルドに対応する SDK を使う。開発端末と、ランナーを構成した CI で、[ソリューション](../src/CryptStr.slnx)に対して同じ Release 構成の検証を行う。
+- 使い捨てのディレクトリ、生成したテスト用の鍵、テスト用の文字列を使う。ファイルの書き込みと暗号処理は実際の環境で行う。コンソールをリダイレクトするか作業ディレクトリを変更するプロセス内テストは、[テストアセンブリの設定](../src/CryptStr.Tests/TestAssemblyConfiguration.cs)に従って直列実行する。
+- パッケージ復元と依存関係の監査には、設定済みの NuGet ソースを使う。インストールの検証では、ローカルでビルドしたパッケージを隔離したツール用ディレクトリに導入する。実行時の検証にサービスの認証情報、データベース、ネットワークのテストダブルは不要とする。
 
-## Quality gates and criteria
+## 品質ゲートと基準
 
-| Order | Gate | Decision and passing criteria |
+| 順番 | ゲート | 採否と合格基準 |
 | --- | --- | --- |
-| 1 | Formatting | Adopt `dotnet format src/CryptStr.slnx --verify-no-changes --no-restore` after restore. The command must report zero required changes. The SDK formatter and solution settings define applicable rules. |
-| 2 | Lint, type checking, and build | Adopt a Release build and tool packaging with the .NET SDK. Build and pack must succeed with no compiler or analyzer errors. [The projects in the solution](../src/CryptStr.slnx) define the build settings. |
-| 3 | Unit tests | Adopt `dotnet test` for [the xUnit project](../src/CryptStr.Tests/CryptStr.Tests.csproj) in Release. All applicable unit tests must pass. The shared coverage criterion below applies. |
-| 4 | Integration tests | Adopt the integration checks in the same xUnit project and separate CLI process checks for command behavior. All applicable checks must pass. The shared coverage criterion applies to tests run under the test collector. |
-| 5 | Scenario tests | Adopt a PowerShell-driven run of the installed tool against the business requirements, using a temporary working directory. The generated file, captured ciphertext, and recovered text must satisfy every applicable acceptance criterion. Run this check separately from coverage collection. |
-| 6 | Mutation tests | Outside the required gate. For this small CLI, targeted assertions, integration coverage, and review of failure paths provide the routine check. A mutation score would require maintaining a separate runner and exclusion policy. |
-| 7 | Security verification | Adopt SDK analyzer checks and NuGet vulnerability auditing of direct and transitive dependencies. Review security analyzer findings and block high or critical findings, including advisories from `dotnet package list --project src/CryptStr.slnx --vulnerable --include-transitive`. Record and review moderate and low findings. Any exception requires reviewer approval and a recorded advisory or rule ID, rationale, and review date. Sanitizers are outside the gate because this repository ships managed code and uses platform cryptographic providers. |
+| 1 | フォーマット | 採用。パッケージ復元後に `dotnet format src/CryptStr.slnx --verify-no-changes --no-restore` を実行し、修正が必要な箇所が0件であることを確認する。適用ルールは SDK のフォーマッターとソリューションの設定に従う。 |
+| 2 | Lint（型チェック・ビルドを含む） | 採用。.NET SDK で Release ビルドとツールのパッケージ化を行う。両方が成功し、コンパイラーとアナライザーのエラーが0件であることを確認する。設定は[ソリューション内の各プロジェクト](../src/CryptStr.slnx)を正本とする。 |
+| 3 | ユニットテスト | 採用。[xUnit プロジェクト](../src/CryptStr.Tests/CryptStr.Tests.csproj)を Release 構成で `dotnet test` により実行する。該当するユニットテストがすべて合格し、下記の共通カバレッジ基準を満たすこと。 |
+| 4 | インテグレーションテスト | 採用。同じ xUnit プロジェクトの結合テストと、別プロセスでの CLI 動作確認を行う。該当する検証がすべて合格し、カバレッジ収集下で動くテストは下記の共通基準を満たすこと。 |
+| 5 | シナリオテスト | 採用。一時作業ディレクトリでインストール済みツールを PowerShell から実行し、業務要件を確かめる。生成したファイル、取得した暗号文、復号した平文が該当する受け入れ基準をすべて満たすこと。カバレッジの収集とは別に実行する。 |
+| 6 | ミューテーションテスト | 対象外。この規模の CLI では、動作に対応するアサーション、結合テストのカバレッジ、失敗経路のレビューを日常の検証に使う。ミューテーションスコアをゲートにすると、専用ランナーと除外ルールの保守も必要になる。 |
+| 7 | セキュリティ検証 | 採用。SDK のアナライザーと、NuGet の直接・推移依存関係の監査を使う。セキュリティ指摘はレビューし、`dotnet package list --project src/CryptStr.slnx --vulnerable --include-transitive` の報告を含め、重大度 High または Critical は不合格とする。Moderate と Low は記録してレビューする。例外にはレビュアーの承認が必要で、アドバイザリまたはルールの ID、理由、再確認日を記録する。このリポジトリの配布コードはマネージドコードで、プラットフォームの暗号化プロバイダーを利用するため、Sanitizer はゲートの対象外とする。 |
 
-Collect combined unit and in-process integration coverage with Coverlet, using `--collect "XPlat Code Coverage"` and [coverage.runsettings](../src/CryptStr.Tests/coverage.runsettings). Require 100% line and branch coverage of the instrumented CryptStr code. The settings exclude ConsoleAppFramework-generated source. Process-level integration checks, scenario runs and acceptance runs remain outside the reported coverage, so their results must be recorded separately.
+ユニットテストとプロセス内のインテグレーションテストのカバレッジを、Coverlet の `--collect "XPlat Code Coverage"` と [coverage.runsettings](../src/CryptStr.Tests/coverage.runsettings) を使ってまとめて計測する。計測対象の CryptStr コードの行・分岐カバレッジはそれぞれ100%を必須とする。設定で ConsoleAppFramework の生成コードを除外する。別プロセスのインテグレーションテスト、シナリオテスト、受け入れテストは計測対象外とし、実行結果を別に記録する。
 
-## Exit criteria
+## 終了条件
 
-Before an implementation PR moves to Ready for review, all applicable required gates must pass. Record the command outcomes and coverage, review architectural constraints, and list any unverified environment or acceptance condition with the reason. Provide the installed-tool results to the reviewer for acceptance. A required gate without evidence remains unverified.
+実装 PR を Ready for review にする前に、該当する必須ゲートをすべて通過させる。コマンドの実行結果とカバレッジを記録し、アーキテクチャの制約を照合する。確認できなかった環境や受け入れ条件は、理由とともに記録する。受け入れ判断のため、インストール済みツールでの検証結果をレビュアーに渡す。実行結果を確認できない必須ゲートは未確認として扱う。
 
-## Priority risks and verification limits
+## 重点リスクと検証限界
 
-- Round-trip checks can pass even if both transformations change incompatibly. Use independently produced or previously released ciphertext fixtures to check the persisted format and legacy recovery when changing encoding or providers.
-- Output diagnostics share standard output with successful values. Process checks are required to verify that callers can distinguish each result through the exit code. In-process checks alone do not verify command binding or installed-tool behavior.
-- Working-directory permissions, interrupted writes, console encoding, and provider behavior can vary by platform. A pass on one workstation applies to that environment. Record any other target environment as unverified until exercised.
-- The repository has no automated installed-tool scenario suite. Record the PowerShell scenario outcome separately. Coverage applies only to measured code. It cannot establish ciphertext authenticity, verify every compatible historical release, or certify cryptographic security.
+- 暗号化と復号の両方が互換性を失う形で変わっても、往復テストは合格する場合がある。文字コードや暗号化プロバイダーを変更するときは、独立した方法または過去のリリース版で生成した暗号文を使い、保存形式と旧形式の復号を検証する。
+- 診断と成功時の変換結果はいずれも標準出力に書かれる。呼び出し元が終了コードで区別できることは別プロセスで確認する。引数の割り当てやインストール済みツールの動作も、プロセス内テストだけでは確認できない。
+- 作業ディレクトリのアクセス権、書き込み中断時の結果、コンソールの文字コード、暗号化プロバイダーの動作はプラットフォームによって異なりうる。1台の開発端末での合格はその環境に対する結果とし、他の対象環境は実行するまで未確認として記録する。
+- リポジトリにはインストール済みツールのシナリオテストを自動実行する仕組みがないため、PowerShell でのシナリオの結果を別に記録する。カバレッジは計測対象コードに限られ、暗号文の真正性、過去の全対応リリースとの互換性、暗号処理の安全性を保証するものではない。

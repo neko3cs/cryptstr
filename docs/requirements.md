@@ -1,54 +1,54 @@
-# Requirements
+# 要件定義
 
-## Purpose and background
+## 目的・背景
 
-CryptStr lets a user encrypt a short string locally, carry the encrypted value as text, and recover the original string using the same cryptographic parameters. It also creates the key material needed for a new encryption workflow.
+CryptStr は短い文字列を手元で暗号化し、暗号化した値をテキストとして受け渡しできるようにする。同じ暗号化パラメーターを使えば元の文字列を復元できる。新たに暗号化を始める際に使う鍵と初期化ベクトル（IV）の生成にも対応する。
 
-## Intended users
+## 想定利用者
 
-Developers and command-line users who need a reversible text transformation in a terminal or script. Users recovering previously encrypted values also need to select the original algorithm explicitly when it differs from the default.
+端末やスクリプトで文字列を暗号化・復号する開発者およびコマンドライン利用者。過去に暗号化した値を復元する利用者は、当時のアルゴリズムが現在の既定値と異なる場合に明示して指定する。
 
-## Usage scenarios and system scope
+## 利用シナリオとシステムの範囲
 
-The tool provides three local operations: generate key material, encrypt one string, and decrypt one encrypted value. Its interfaces are command-line arguments, standard output, and the key file written during generation. Users manage the key file and any encrypted values they choose to keep.
+鍵と IV の生成、文字列1件の暗号化、暗号化した値1件の復号をローカルで行う。入出力にはコマンドライン引数と標準出力を使い、生成時には鍵ファイルに書き込む。利用者が鍵ファイルと保管する暗号文を管理する。
 
-## Business requirements
+## 業務要件
 
-1. The user chooses the algorithm and generates a new key and initialization vector (IV), or retrieves the values for an existing encrypted string. The tool writes newly generated values to a local key file.
-2. For encryption, the user supplies the string and key material. The tool returns a text value that the user can capture or transfer.
-3. For recovery, the user supplies that value and its original algorithm, key, and IV. The tool returns the decrypted text. The user retains the association between the encrypted value and those parameters for as long as recovery is needed.
+1. 利用者はアルゴリズムを選んで新しい鍵と IV を生成するか、既存の暗号文に対応する鍵と IV を用意する。ツールは新たに生成した値をローカルの鍵ファイルに書き込む。
+2. 利用者は暗号化する文字列と鍵・IV を渡す。ツールは、取得や受け渡しに使えるテキスト値を返す。
+3. 利用者は暗号文と、暗号化時のアルゴリズム・鍵・IV を渡す。ツールは復号した文字列を返す。利用者は復号が必要な期間、暗号文と各値の対応を保管する。
 
-## Functional requirements and acceptance criteria
+## 機能要件と受け入れ基準
 
-| ID | Requirement | Acceptance criteria |
+| ID | 要件 | 受け入れ基準 |
 | --- | --- | --- |
-| FR-01 | Generate key material | The generation command writes a key file in the working directory. The key and IV can be used with the selected algorithm. |
-| FR-02 | Encrypt a string | With valid inputs, the encryption command returns a Base64 value on standard output with no added line break. The user can capture that value directly in a script. |
-| FR-03 | Recover an encrypted string | With matching parameters, the decryption command returns the original text within the encoding boundaries defined in the specification. An eligible legacy value can be recovered by selecting its original algorithm. |
-| FR-04 | Select an algorithm and detect invalid input | All three operations use AES256 when the algorithm is omitted. Users can select a supported algorithm explicitly. Unsupported names, missing required arguments, and input rejected by the cryptographic provider produce a command failure. |
+| FR-01 | 鍵と IV の生成 | 生成コマンドが作業ディレクトリに鍵ファイルを書き込む。ファイル内の鍵と IV は、指定したアルゴリズムで使用できる。 |
+| FR-02 | 文字列の暗号化 | 有効な入力で暗号化すると、標準出力に Base64 の値を返す。ツールは末尾に改行を加えないため、スクリプトでそのまま取得できる。 |
+| FR-03 | 暗号化した文字列の復元 | 暗号化時と同じパラメーターを使うと、仕様で定める文字コードの範囲で元の文字列を復元できる。過去に暗号化した対応形式の値も、元のアルゴリズムを選択すれば復元できる。 |
+| FR-04 | アルゴリズムの選択と不正入力の検出 | 3つのコマンドは、アルゴリズムの指定を省略すると AES256 を使用する。利用者は対応アルゴリズムを明示できる。未対応の名前、必須引数の不足、暗号化プロバイダーが拒否する入力ではコマンドが失敗する。 |
 
-See [the specification](specification.md#feature-list) for the corresponding behavior and data formats.
+各機能の動作とデータ形式は[仕様の機能一覧](specification.md#機能一覧)を参照する。
 
-## Non-functional requirements
+## 非機能要件
 
-| ID | Requirement | Acceptance criteria |
+| ID | 要件 | 受け入れ基準 |
 | --- | --- | --- |
-| NFR-01 | Local processing | The installed tool completes all three operations without a network connection or service credentials. |
-| NFR-02 | Scripting and distribution | CryptStr is installable as a .NET tool for .NET 10. A caller can capture successful transformation output without stripping status text or an added line break. |
-| NFR-03 | Storage boundaries | The tool writes key material only through the generation command. Encryption and decryption keep intermediate data in memory. Users control access to the key file and the environment in which they supply command arguments. |
+| NFR-01 | ローカル処理 | インストール済みツールは、ネットワーク接続やサービスの認証情報なしで3つの操作を完了できる。 |
+| NFR-02 | スクリプトでの利用と配布 | CryptStr は .NET 10 用の .NET ツールとしてインストールできる。呼び出し元は、ステータス文言やツールが付加した改行を取り除く必要なく、成功時の変換結果を取得できる。 |
+| NFR-03 | データの保存範囲 | ツールが鍵と IV を書き込むのは生成時に限る。暗号化・復号の中間データはメモリ上に保持する。鍵ファイルへのアクセスと、コマンド引数を渡す環境は利用者が管理する。 |
 
-## Out of scope
+## スコープ外
 
-- File or batch encryption, a graphical interface, and remote processing. The tool accepts one text value per transformation.
-- Key custody, backup, recovery, and automatic migration. These require the user to retain and identify the original algorithm, key, and IV.
-- Authenticated encryption or verification of message origin. The existing format does not carry an authentication tag.
+- ファイルや複数件の一括暗号化、GUI、リモート処理は対象外とする。ツールが一度に変換するのは1つのテキスト値とする。
+- 鍵の預かり、バックアップ、復旧、移行の自動化は対象外とする。既存の値を復号するには、利用者が元のアルゴリズム・鍵・IV を保管し、特定する必要がある。
+- 認証付き暗号化とメッセージの送信元検証は対象外とする。既存形式には認証タグを含まない。
 
-## Glossary
+## 用語集
 
-| Term | Meaning |
+| 用語 | 意味 |
 | --- | --- |
-| Plaintext | The string supplied to encryption or recovered through decryption. |
-| Ciphertext | The encrypted bytes, conveyed by CryptStr as a Base64 string. |
-| Key | The secret value shared by encryption and decryption. |
-| Initialization vector (IV) | The value used with the key to start the transformation. The same IV is required for recovery. |
-| Key file | The local `cryptstr.json` file containing one generated key and IV pair. |
+| 平文 | 暗号化に渡す文字列、または復号で得られる文字列。 |
+| 暗号文 | 暗号化したバイト列。CryptStr では Base64 文字列として受け渡す。 |
+| 鍵 | 暗号化と復号で共有する秘密値。 |
+| 初期化ベクトル（IV） | 鍵とともに変換の開始時に使う値。復号には暗号化時と同じ IV が必要。 |
+| 鍵ファイル | 生成した鍵と IV を1組格納するローカルファイル `cryptstr.json`。 |
