@@ -34,13 +34,13 @@
 | 3 | 単体テスト | **採用**。正本: [Makefile](../Makefile)（`make test` / `make coverage`）、プロジェクト: [CryptStr.Tests.csproj](../src/CryptStr.Tests/CryptStr.Tests.csproj)。すべての単体テストが合格し、下記の共通カバレッジ基準を満たすこと。 |
 | 4 | モジュール間結合テスト | **採用**。正本: [Makefile](../Makefile)（`make test` / `make coverage`）、プロジェクト: [CryptStr.Tests.csproj](../src/CryptStr.Tests/CryptStr.Tests.csproj)。すべてのモジュール間結合テストが合格し、下記の共通カバレッジ基準を満たすこと。 |
 | 5 | ソフトウェア間結合テスト | **対象外**。理由: 実行時に外部 API・データベース・外部ミドルウェアなどの外部ソフトウェア依存が無いため。 |
-| 6 | システムテスト | **採用**。正本: [Makefile](../Makefile)（`make test` 内で実行する別プロセス CLI テスト）。`docs/scenarios/`（`SC-001`・`SC-002`）の手順と `requirements.md` の受け入れ基準を別プロセスで自動検証し、すべて合格すること。カバレッジ計測には含めない。 |
+| 6 | システムテスト | **採用**。正本: [Makefile](../Makefile)（`make test` 内で実行する別プロセス CLI テスト）。`docs/scenarios/`（`SC-001`・`SC-002`）の手順と `requirements.md` の受け入れ基準を `[Trait("Category", "System")]` を付与した別プロセステストで自動検証し、すべて合格すること。カバレッジ計測（`make coverage`）には含めない。 |
 | 7 | ミューテーションテスト | **対象外**。理由: 小規模な単一プロセス CLI であり、業務ルール対応のアサーション・行/分岐 100% カバレッジ・異常系経路のレビューで欠陥検出力を担保でき、専用ランナーと除外ルールの保守コストに見合わないため。 |
 | 8 | セキュリティ検証 | **採用**。SDK アナライザー（ビルド時検査）および NuGet の直接・推移依存関係の脆弱性監査（`dotnet package list --project src/CryptStr.slnx --vulnerable --include-transitive`、[Makefile](../Makefile) の監査ターゲット）を実行する。重大度 **High** または **Critical** の検出が 0 件であること。Moderate / Low は記録してレビューする。承認済み例外を設ける場合は、アドバイザリまたはルール ID・理由・再確認日を記録する。Sanitizer は配布コードがマネージド C# でありプラットフォーム暗号プロバイダーを利用するため対象外とする。 |
 
 ### カバレッジ基準
 
-- **計測対象**: 単体テストおよびモジュール間結合テスト（プロセス内テスト）。システムテスト（別プロセス CLI テスト）はカバレッジ計測に含めない。
+- **計測対象**: 単体テストおよびモジュール間結合テスト（プロセス内テスト）。システムテスト（`[Trait("Category", "System")]` を付与した別プロセス CLI テスト）は `make coverage` で `--filter "Category!=System"` により除外し、カバレッジ計測に含めない。
 - **指標と閾値**: 計測対象の `CryptStr` アセンブリについて、**行カバレッジ 100%** および **分岐カバレッジ 100%** を必須とする。
 - **設定と除外の正本**: [coverage.runsettings](../src/CryptStr.Tests/coverage.runsettings)（ConsoleAppFramework の生成コード `**/obj/**/ConsoleAppFramework/**/*.g.cs` を除外）および [Makefile](../Makefile) のカバレッジ検証ターゲット。
 
