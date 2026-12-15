@@ -24,4 +24,4 @@ jobs:
           global-json-file: global.json
 
       - name: Run quality gates
-        run: make check
+        run: make quality-gate
