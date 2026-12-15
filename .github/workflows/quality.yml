@@ -1,4 +1,4 @@
-name: CI
+name: Quality Gates
 
 on:
   pull_request:
@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   verify:
-    name: Quality Gates
+    name: Verify
     runs-on: ubuntu-latest
 
     steps:
