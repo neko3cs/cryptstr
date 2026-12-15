@@ -19,12 +19,17 @@ public class AlgorithmsAttributeTests
         result.ShouldBe(ValidationResult.Success);
     }
 
-    [Fact]
-    public void IsValid_ShouldRejectUnsupportedAlgorithm()
+    [Theory]
+    [InlineData("AES")]
+    [InlineData("aes256")]
+    [InlineData("tripledes")]
+    [InlineData("des")]
+    [InlineData("")]
+    public void IsValid_ShouldRejectUnsupportedAlgorithm(string value)
     {
         var attribute = new AlgorithmsAttribute();
 
-        var result = attribute.GetValidationResult("AES", new ValidationContext(new object()));
+        var result = attribute.GetValidationResult(value, new ValidationContext(new object()));
 
         result.ShouldNotBe(ValidationResult.Success);
         result.ShouldNotBeNull();
