@@ -218,9 +218,21 @@ public class CryptorTests
         var validCryptor = new AES256Cryptor(key, iv);
         Should.Throw<CryptographicException>(() => validCryptor.Decrypt(shortBase64));
 
-        var encrypted = validCryptor.Encrypt("hello");
-        var tamperedBytes = Convert.FromBase64String(encrypted);
-        tamperedBytes[^1] ^= 0xFF;
-        Should.Throw<CryptographicException>(() => validCryptor.Decrypt(Convert.ToBase64String(tamperedBytes)));
+        string invalidPaddingCipherText;
+        using (var aes = Aes.Create())
+        {
+            aes.Padding = PaddingMode.None;
+            using var encryptor = aes.CreateEncryptor(Convert.FromBase64String(key), Convert.FromBase64String(iv));
+            using var memoryStream = new MemoryStream();
+            using (var cryptoStream = new CryptoStream(memoryStream, encryptor, CryptoStreamMode.Write))
+            {
+                cryptoStream.Write(new byte[16], 0, 16);
+                cryptoStream.FlushFinalBlock();
+            }
+
+            invalidPaddingCipherText = Convert.ToBase64String(memoryStream.ToArray());
+        }
+
+        Should.Throw<CryptographicException>(() => validCryptor.Decrypt(invalidPaddingCipherText));
     }
 }
