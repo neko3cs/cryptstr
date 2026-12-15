@@ -56,8 +56,9 @@ GNU Make と .NET 10 SDK を用意し、リポジトリのルートで実行し�
 | `make` | 利用できるターゲットを表示 |
 | `make restore` | ソリューションの NuGet 依存関係を復元 |
 | `make build` | 依存関係を復元し、ソリューションを Release 構成でビルド |
-| `make test` | Release ビルド後に xUnit テストを実行 |
-| `make coverage` | xUnit テストを実行し、Cobertura レポートを `artifacts/coverage/` 以下に出力 |
+| `make test` | Release ビルド後に全 xUnit テスト（単体・モジュール間結合・別プロセス CLI システムテスト）を実行 |
+| `make coverage` | 単体・モジュール間結合テストを実行し、Cobertura レポートを `artifacts/coverage/` 以下に出力して行・分岐カバレッジ 100% を検証 |
 | `make format-check` | ソースコードのフォーマットを検査 |
+| `make security-audit` | 直接・推移 NuGet 依存関係の脆弱性監査を実行（High / Critical 検出時は失敗） |
 | `make pack` | Release ビルド後に .NET ツールの `.nupkg` を `artifacts/packages/` に出力 |
-| `make check` | フォーマット検査、ビルド、テスト、パッケージ作成をまとめて実行 |
+| `make check` | フォーマット検査、ビルド、テスト、カバレッジ検証、脆弱性監査、パッケージ作成をまとめて実行 |
