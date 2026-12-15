@@ -19,5 +19,6 @@ Agents must run the corresponding Makefile target from the repository root so ea
 - Test (unit, module integration, and out-of-process CLI system tests): `make test`
 - Coverage (unit and module integration tests, enforcing 100% line and branch coverage): `make coverage`
 - Security audit (NuGet direct and transitive vulnerability check): `make security-audit`
+- Quality gates (format, build, test, coverage, security audit): `make quality-gate`
 - Package the .NET tool: `make pack`
-- Run all quality gates in order: `make check`
+- Run quality gates and package the .NET tool: `make check`
