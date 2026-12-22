@@ -1,46 +1,46 @@
 # cryptstr
 
-Crypting string tool.
+`cryptstr` は、文字列を暗号化・復号するコマンドラインツールです。
 
-Download here 👉 [CryptStr - nuget.org](https://www.nuget.org/packages/CryptStr/)
+NuGet パッケージは [CryptStr - nuget.org](https://www.nuget.org/packages/CryptStr/) からダウンロードできます。
 
-## How to use
+## 使い方
 
-### Generate Key File
+### 鍵ファイルの生成
 
-First, you have to generate config file.
+まず、`cryptstr gen` で鍵ファイルを生成します。アルゴリズムを指定する場合は、`-a` オプションを使います。
 
 ```
 $ cryptstr gen
 $ cryptstr gen -a <algorithms>
 ```
 
-Then, config file (named ```cryptstr.json```) has generated.
-
-Config file contents like that.👇
+作業ディレクトリに、鍵（`Key`）と初期化ベクトル（`IV`）を次の形式で保存した `cryptstr.json` が作成されます。
 
 ```
 {"Key":"<Base64String>","IV":"<Base64String>"}
 ```
 
-I recommend you might register to environment variable.
+`Key` と `IV` の値を環境変数に登録しておくと、暗号化や復号の際に指定しやすくなります。
 
-That would be easier to use this command.
+### 対応アルゴリズム
 
-### Supported Algorithms
-
-- `AES256` (default)
+- `AES256`（既定）
 - `TripleDES`
 - `DES`
 
-### Encrypt String Value
+### 文字列の暗号化
+
+暗号化する文字列を指定し、`-k` に `Key` の値、`-v` に `IV` の値を渡します。
 
 ```
 $ cryptstr enc <plain_string_value> -k <key_of_config_file> -v <iv_of_config_file>
 $ cryptstr enc <plain_string_value> -k <key_of_config_file> -v <iv_of_config_file> -a <algorithms>
 ```
 
-### Decrypt String Value
+### 文字列の復号
+
+暗号文を指定し、暗号化時と同じ鍵、初期化ベクトル、アルゴリズムを使います。
 
 ```
 $ cryptstr dec <encrypted_string_value> -k <key_of_config_file> -v <iv_of_config_file>
